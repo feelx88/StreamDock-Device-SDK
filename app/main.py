@@ -18,6 +18,7 @@ if SDK_SRC_DIR not in sys.path:
 # directory instead of the launch directory.
 os.chdir(APP_DIR)
 
+from badges import BadgeOverlay
 from configuration import Configuration
 from layers import Layers
 from StreamDock.DeviceManager import DeviceManager
@@ -112,6 +113,10 @@ handlers = [ydotool, pulse, hass, mpd, playerctl, loginctl, elite]
 
 layers = Layers(ydotool, pulse, hass, mpd, playerctl, loginctl, elite)
 
+# Badge counters are not a page: they are composited onto whatever icon the
+# current page shows, so this object only owns the counters and the rendering.
+overlays = BadgeOverlay(config.icon_theme)
+
 
 _CLK_TCK = os.sysconf("SC_CLK_TCK")
 
@@ -205,6 +210,12 @@ def refresh(device):
             entries[key] = entry[1]() if callable(entry[1]) else entry[1]
         else:
             entries[key] = None
+
+    # Badge counters sit on top of the page's icons on every page, so they are
+    # applied here rather than in the key mappings. The returned paths differ
+    # per (icon, app, count), which is what makes the _last_images cache below
+    # redraw exactly the keys whose badge changed.
+    entries = overlays.apply(device, entries)
 
     with device_lock:
         sublayer = (layers.layer, layers.sub_layer)

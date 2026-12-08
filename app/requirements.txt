@@ -23,3 +23,7 @@ pulsectl
 
 # D-Bus bindings (used by playerctl/loginctl integrations via bus sessions)
 dbus-python
+
+# Badge counter listener (badges.py). Pure Python D-Bus: dbus-python cannot
+# dispatch incoming signals without PyGObject, which this venv does not have.
+jeepney

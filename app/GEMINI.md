@@ -13,6 +13,7 @@ The application is built with a modular architecture. Core components and handle
 *   **mpd:** For controlling the Music Player Daemon.
 *   **playerctl:** For controlling media players that implement the MPRIS D-Bus interface.
 *   **loginctl:** For locking the screen.
+*   **Badges:** Managed by `BadgeOverlay` in `badges.py`. Listens for Unity LauncherEntry counters on D-Bus and composites the app icon plus count onto the page icons at refresh time, so they show on every page.
 
 The application uses `pyudev` to detect StreamDock devices as they are connected and disconnected, and it uses `LibUSBHIDAPI` for low-level communication with the devices.
 
