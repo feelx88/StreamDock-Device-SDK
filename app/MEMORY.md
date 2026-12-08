@@ -66,6 +66,8 @@ mpd_handler.py              MPD client (python-mpd2)
 playerctl_handler.py        media control via playerctl
 loginctl_handler.py         session control via loginctl
 elite_dangerous_handler.py  Elite Dangerous journal/status via submodule
+badges.py                   Unity LauncherEntry badge counters, composited
+                            onto the page icons at refresh time
 modules/                    git submodules (elite-dangerous docs + icons,
                             x4-foundations modules also under here)
 images/                     icon PNGs
@@ -167,6 +169,41 @@ tox.ini, GEMINI.md
   (`state == 0` vs `state == 1` for the release filter) — flagged in
   `app/main.py` comments; confirm on device.
 
+## Badges (`app/badges.py`)
+
+- The device has no overlay channel: a key shows exactly the image last
+  uploaded. `BadgeOverlay.apply(device, entries)` in `refresh()` composites the
+  app icon and count into the page icon, so badges appear on every page and
+  survive page changes.
+- Badge list = active Unity LauncherEntry counters sorted by app name; list
+  position 1..6 paints onto key 1..6. An entry disappears on
+  `count-visible=false` or `count=0`; above 99 the bubble shows `99+`.
+- Keys never re-render unless `(base icon, app id, count, icon file)` changes;
+  the composited file name is a hash of the composited pixels, which is what
+  the `_last_images` path comparison in `main.py` needs to trigger a redraw.
+  Hashing the pixels rather than the inputs also means a change to the drawing
+  code produces new files instead of reusing the previous output.
+- The overlay draws in plain display orientation, on the very page icon that a
+  key without badge would get: `set_key_image()` applies the device rotation to
+  both alike, so the badge cannot end up tipped relative to the panel (the
+  rotation differs per model: 180° on the 293, -90° on the N3).
+- Icons are resolved from the `.desktop` `Icon=` entry through an index of
+  every installed icon theme, built once at startup on a background thread:
+  icon name -> file, first theme wins, so the theme from `icon_theme` comes
+  first, the desktop themes `breeze-dark`, `breeze`, `Adwaita` and `hicolor`
+  follow, and the remaining themes after them alphabetically.
+  Only `apps/` directories are indexed. The lookup itself is a dict hit; the
+  winning file is converted once with `rsvg-convert` into
+  `~/.cache/streamdock/icons/`. The theme set and its order are part of the
+  cached file name, so a changed set drops the icons the previous one produced
+  (no `gi`/`Gtk.IconTheme` in the venv). The lookup runs on the D-Bus listener
+  thread, which waits for the index, never in a refresh tick.
+- Badge icons now take up 1/3 of the button side (was `round(0.34 * side)`,
+  changed to `round(side / 3)`).
+- `dbus-python` in the venv cannot dispatch incoming signals without PyGObject,
+  hence `jeepney`. Counters only arrive on change (no portable query), so after
+  an app start the badges reappear on the app's next update.
+
 ## 2026-09-22 — Elite Dangerous fire group page
 
 - Layer 3 gained a 4th page (index 3): six fire group buttons (A–F).
@@ -244,6 +281,9 @@ tox.ini, GEMINI.md
   `mpd_ip: 192.168.0.34` (user-edited; Nextcloud backup says `.76`).
 - `app/config.json.tpl` (committed) is the template; `elite_dangerous_status_path`
   added for Steam/Proton Elite Dangerous `Status.json`.
+- `icon_theme` (optional) names the icon theme the badge icons prefer; it is
+  placed in front of the standard themes in the lookup order. Unset or not
+  installed falls back to the usual order. Shown in `.tpl` as `breeze-dark`.
 - Safe backup of user config: `~/Nextcloud/devel/streamdock/config.json`.
 - `app/.gitignore` ignores `config.json`, `volume.state`, `mpd_volume.state`,
   `__pycache__/`, `*.py[cod]`. Root `.gitignore` has `.DS_Store`, `.vscode`.

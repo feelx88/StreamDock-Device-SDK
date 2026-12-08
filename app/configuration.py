@@ -9,6 +9,7 @@ class Configuration:
         self.mpd_ip = None
         self.mpd_port = None
         self.elite_dangerous_status_path = None
+        self.icon_theme = None
         self.audio = {}
         self.load()
 
@@ -20,6 +21,7 @@ class Configuration:
             self.mpd_ip = config.get('mpd_ip')
             self.mpd_port = config.get('mpd_port')
             self.elite_dangerous_status_path = config.get('elite_dangerous_status_path')
+            self.icon_theme = config.get('icon_theme')
             self.audio = config.get('audio', {})
 
     def __getitem__(self, key):
