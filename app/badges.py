@@ -25,7 +25,7 @@ import subprocess
 import threading
 import time
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageStat
 
 try:
     from jeepney import MatchRule
@@ -45,6 +45,11 @@ MAX_BADGES = 6
 
 BADGE_RGB = (224, 27, 36)
 BADGE_TEXT_RGB = (255, 255, 255)
+
+# Plate drawn behind icon and counter. Which of the two is used depends on the
+# icon's own pixels (see _plate_rgb), so the mark never sinks into the key.
+PLATE_LIGHT_RGB = (248, 248, 248)
+PLATE_DARK_RGB = (16, 16, 16)
 FONT_PATH = "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"
 
 # Share of the page icon left visible in a flash frame; the rest is white, so
@@ -268,6 +273,45 @@ def _build_icon_index(themes):
     for _theme, dirs in themes:
         index.update(_scan_theme(dirs, index))
     return index
+
+
+def _icon_colour(icon):
+    """Mean colour of the icon's visible pixels.
+
+    Transparent pixels are left out instead of being flattened onto a colour:
+    an icon that is mostly holes around a solid mark must report the mark's
+    colour, not the white a naive RGB conversion would average in.
+    """
+    mask = icon.getchannel("A").point(lambda alpha: 255 if alpha >= 96 else 0)
+    if mask.getbbox() is None:
+        return None
+    return tuple(ImageStat.Stat(icon.convert("RGB"), mask).mean)
+
+
+def _relative_luminance(rgb):
+    def linear(value):
+        value /= 255.0
+        return (value / 12.92 if value <= 0.04045
+                else ((value + 0.055) / 1.055) ** 2.4)
+
+    red, green, blue = (linear(value) for value in rgb)
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def _contrast_ratio(rgb_a, rgb_b):
+    a, b = _relative_luminance(rgb_a), _relative_luminance(rgb_b)
+    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+
+
+def _plate_rgb(icon):
+    """Plate colour with the higher contrast against the icon as a whole."""
+    colour = _icon_colour(icon)
+    if colour is None:
+        return None
+    if (_contrast_ratio(colour, PLATE_LIGHT_RGB)
+            >= _contrast_ratio(colour, PLATE_DARK_RGB)):
+        return PLATE_LIGHT_RGB
+    return PLATE_DARK_RGB
 
 
 class BadgeOverlay:
@@ -534,15 +578,36 @@ class BadgeOverlay:
         if icon_path:
             icon = Image.open(icon_path).convert("RGBA")
             icon.thumbnail((icon_px, icon_px), Image.LANCZOS)
-            image.paste(icon, (margin, margin), icon)
             # Bubble rides on the icon's bottom-right corner.
             bubble_x = margin + icon.width - round(0.06 * side)
             bubble_y = margin + icon.height - round(0.06 * side)
         else:
+            icon = None
             bubble_x = margin + bubble // 2
             bubble_y = margin + bubble // 2
 
         radius = bubble // 2
+
+        # One plate behind icon and counter, coloured against what the icon
+        # actually shows. Without it a dark logo disappears into a dark key
+        # and a light one into a light page icon.
+        if icon is not None:
+            plate = _plate_rgb(icon)
+            if plate is not None:
+                pad = max(1, round(0.03 * side))
+                left = max(0, margin - pad)
+                top = max(0, margin - pad)
+                right = min(image.width,
+                            max(margin + icon.width, bubble_x + radius) + pad)
+                bottom = min(image.height,
+                             max(margin + icon.height, bubble_y + radius) + pad)
+                draw.rounded_rectangle(
+                    [left, top, right, bottom],
+                    radius=max(2, round(0.22 * min(right - left,
+                                                   bottom - top))),
+                    fill=plate)
+                image.paste(icon, (margin, margin), icon)
+
         draw.ellipse(
             [bubble_x - radius, bubble_y - radius,
              bubble_x + radius, bubble_y + radius],
