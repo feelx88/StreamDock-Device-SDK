@@ -58,6 +58,8 @@ _last_images = {}
 _last_sublayer = None
 # Monotonic time of the last forced full repaint; see FORCE_REPAINT_INTERVAL.
 _last_repaint = 0.0
+# Monotonic time the current badge alert flash ends; see FLASH_SECONDS.
+_flash_until = 0.0
 
 # Sentinel for "we have no record of what this key is currently showing".
 # It must NOT be None: a key with no icon has a desired state of None, and
@@ -87,9 +89,9 @@ REOPEN_SETTLE_DELAY = 1.0
 # anything the device blanks on its own -- its inactivity/screensaver, a USB
 # hiccup that survives recovery, or the clearAllIcon() run on every (re)open --
 # would leave the panel dark until an app restart. Forgetting the cache on this
-# interval makes the next tick redraw every key. It is a handful of writes on a
-# 0.3 s tick, so keep it comfortably above the panel's own blanking to avoid
-# needless USB traffic on a device that already resets under load.
+# interval makes the next tick redraw every key. It is a handful of writes per
+# tick, so keep it comfortably above the panel's own blanking to avoid needless
+# USB traffic on a device that already resets under load.
 FORCE_REPAINT_INTERVAL = 10.0
 
 # A healthy reader thread blocks in the transport's poll() and burns ~no CPU.
@@ -100,6 +102,15 @@ FORCE_REPAINT_INTERVAL = 10.0
 # fraction of wall time for READER_SPIN_MIN_TICKS consecutive refresh ticks.
 READER_SPIN_FRACTION = 0.666
 READER_SPIN_MIN_TICKS = 2
+
+# Seconds between refresh ticks: handler updates, key rendering and the
+# watchdog checks all run at this cadence.
+REFRESH_INTERVAL = 0.2
+
+# How long the whole panel flashes when a badge counter rises or a new badge
+# appears. One refresh tick, so the bright frame stays up for exactly one tick
+# and the normal images return on the next one.
+FLASH_SECONDS = 0.2
 
 ydotool = YDoToolHandler(cmd_lock)
 pulse = PulseAudioHandler(config)
@@ -196,6 +207,7 @@ def _check_reader_wedge(device):
 
 def refresh(device):
     global _last_images, _last_sublayer, _write_failures, _last_repaint
+    global _flash_until
 
     _check_reader_wedge(device)
 
@@ -216,6 +228,14 @@ def refresh(device):
     # per (icon, app, count), which is what makes the _last_images cache below
     # redraw exactly the keys whose badge changed.
     entries = overlays.apply(device, entries)
+
+    # A counter that rose (or a badge that appeared) flashes the whole panel
+    # for FLASH_SECONDS. The bright frames are derived from what the keys show
+    # right now, badge included, so the flash lands on every page alike.
+    if overlays.take_alert():
+        _flash_until = time.monotonic() + FLASH_SECONDS
+    if time.monotonic() < _flash_until:
+        entries = overlays.flash(device, entries)
 
     with device_lock:
         sublayer = (layers.layer, layers.sub_layer)
@@ -366,7 +386,7 @@ def read_callback(device, event):
 
 
 def refresh_callback(device):
-    while not refresh_event.wait(0.3):
+    while not refresh_event.wait(REFRESH_INTERVAL):
         refresh(device)
 
 
