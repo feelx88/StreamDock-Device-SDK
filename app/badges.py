@@ -52,9 +52,11 @@ PLATE_LIGHT_RGB = (248, 248, 248)
 PLATE_DARK_RGB = (16, 16, 16)
 FONT_PATH = "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"
 
-# Share of the page icon left visible in a flash frame; the rest is white, so
-# the whole panel lights up while the layout stays recognizable.
-FLASH_BLEND = 0.45
+# Share of the key's content left visible in a flash frame; the rest is white,
+# so the whole panel lights up while the layout stays recognizable. Low enough
+# that a key whose page icon shrank to the bottom-right corner still washes
+# nearly white instead of averaging out to a dim grey.
+FLASH_BLEND = 0.2
 
 # Icon theme priority: every installed theme is indexed at startup, these four
 # first, in this order. The active Plasma theme is not queried: its name lives
@@ -494,6 +496,16 @@ class BadgeOverlay:
         # a key without badge is correct for a key with one too. Pre-rotating
         # here would turn the badge into the device's frame and show it tipped.
         image = self._base_image(device, base)
+        if base:
+            # A badge takes the top-left corner, so the page icon gives up that
+            # space and moves, shrunk, to the bottom-right half of the key.
+            side = min(image.size)
+            main_px = max(1, round(side / 2))
+            main = image.copy()
+            main.thumbnail((main_px, main_px), Image.LANCZOS)
+            image = Image.new("RGBA", image.size, (0, 0, 0, 255))
+            image.paste(main, (image.size[0] - main.width,
+                               image.size[1] - main.height), main)
         self._draw_badge(image, icon, count)
         return self._write(image)
 
