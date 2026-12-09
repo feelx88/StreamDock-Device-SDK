@@ -210,6 +210,10 @@ tox.ini, GEMINI.md
   transparent holes are excluded, never flattened onto white (or black), or a
   mostly-transparent icon would report the wrong colour. An icon with no visible
   pixels gets no plate, only the bubble.
+- While a key carries a badge, its page icon is shrunk to half the key side and
+  moved into the bottom-right half (`_render()`); the corner the badge uses is
+  plain background. The shrunk icon is drawn on an opaque black canvas, so
+  nothing of the original page icon shows through behind the badge.
 - A counter that rises, or an app entering the badge list, flashes the whole
   panel for `FLASH_SECONDS` (0.2 s) in `main.refresh()`: every key shows a
   white-washed frame built by `BadgeOverlay.flash()` from what it displays at
