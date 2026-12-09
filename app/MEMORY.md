@@ -195,10 +195,12 @@ tox.ini, GEMINI.md
   follow, and the remaining themes after them alphabetically.
   Only `apps/` directories are indexed. The lookup itself is a dict hit; the
   winning file is converted once with `rsvg-convert` into
-  `~/.cache/streamdock/icons/`. The theme set and its order are part of the
-  cached file name, so a changed set drops the icons the previous one produced
-  (no `gi`/`Gtk.IconTheme` in the venv). The lookup runs on the D-Bus listener
-  thread, which waits for the index, never in a refresh tick.
+  `~/.cache/streamdock/icons/` (no `gi`/`Gtk.IconTheme` in the venv). The
+  lookup runs on the D-Bus listener thread, which waits for the index, never in
+  a refresh tick.
+- `~/.cache/streamdock/` (icons and badge composites) is wiped on every start
+  (`_clear_cache()`): everything in it is derived and rebuilt on demand, so a
+  changed drawing or theme search list never reuses files from a previous run.
 - Badge icons take up 1/2 of the button side (`round(side / 2)`), the counter
   bubble 26 % with a 2 % margin.
 - A counter that rises, or an app entering the badge list, flashes the whole
