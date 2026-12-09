@@ -202,7 +202,14 @@ tox.ini, GEMINI.md
   (`_clear_cache()`): everything in it is derived and rebuilt on demand, so a
   changed drawing or theme search list never reuses files from a previous run.
 - Badge icons take up 1/2 of the button side (`round(side / 2)`), the counter
-  bubble 26 % with a 2 % margin.
+  bubble 26 % with a 2 % margin, both on one plate drawn behind the pair
+  (rounded rect, 3 % padding). The plate is `PLATE_LIGHT_RGB` (248) or
+  `PLATE_DARK_RGB` (16), whichever has the higher WCAG contrast against the
+  icon's mean colour, so a dark mark gets a light plate and a bright one a dark
+  plate. The mean is taken over pixels with alpha >= 96 via an `ImageStat` mask:
+  transparent holes are excluded, never flattened onto white (or black), or a
+  mostly-transparent icon would report the wrong colour. An icon with no visible
+  pixels gets no plate, only the bubble.
 - A counter that rises, or an app entering the badge list, flashes the whole
   panel for `FLASH_SECONDS` (0.2 s) in `main.refresh()`: every key shows a
   white-washed frame built by `BadgeOverlay.flash()` from what it displays at
