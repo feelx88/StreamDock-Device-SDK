@@ -90,8 +90,9 @@ tox.ini, GEMINI.md
   translates `InputEvent` back to legacy hardware key codes and calls
   `layers.handle_keys(key)`. Trigger on `event.state == 0` to mirror the old
   `status == 0` read filter.
-- `refresh(device)` loop every 0.3 s: calls `handler.update()` for all handlers,
-  renders keys 1–6, `set_key_image`/`clearIcon`, `device.refresh()`.
+- `refresh(device)` loop every `REFRESH_INTERVAL` (0.2 s): calls `handler.update()`
+  for all handlers, renders keys 1–6, `set_key_image`/`clearIcon`,
+  `device.refresh()`.
 - Signal handler (SIGABRT/INT/TERM/QUIT/HUP): `clearAllIcon()` + `close()` all
   enumeration devices, then exit.
 - Launch: `cd app && ./.venv/bin/python main.py [layer [sub_layer]]`
@@ -198,8 +199,15 @@ tox.ini, GEMINI.md
   cached file name, so a changed set drops the icons the previous one produced
   (no `gi`/`Gtk.IconTheme` in the venv). The lookup runs on the D-Bus listener
   thread, which waits for the index, never in a refresh tick.
-- Badge icons now take up 1/3 of the button side (was `round(0.34 * side)`,
-  changed to `round(side / 3)`).
+- Badge icons take up 1/2 of the button side (`round(side / 2)`), the counter
+  bubble 26 % with a 2 % margin.
+- A counter that rises, or an app entering the badge list, flashes the whole
+  panel for `FLASH_SECONDS` (0.2 s) in `main.refresh()`: every key shows a
+  white-washed frame built by `BadgeOverlay.flash()` from what it displays at
+  that moment (page icon and badge alike, a plain white frame for a key with
+  no icon), then the normal images return. Drops and removals stay quiet.
+  The alert is one flag on the listener (`take_alert()`), so a burst of
+  updates flashes once.
 - `dbus-python` in the venv cannot dispatch incoming signals without PyGObject,
   hence `jeepney`. Counters only arrive on change (no portable query), so after
   an app start the badges reappear on the app's next update.
@@ -344,7 +352,7 @@ Fix in `app/main.py refresh()`:
 
 - Cache a key **only** when `device.set_key_image(...) == 0`. Any other value
   (unsigned error code, or `None` from a dead handle) stays uncached and is
-  retried on the next 0.3 s tick.
+  retried on the next refresh tick.
 - `clearIcon()` returns **no status at all** in this SDK, so it is cached
   unconditionally (it cannot be half-verified; re-issuing it every tick would
   just spam the bus).
@@ -458,7 +466,7 @@ Root cause (main.py `refresh()`, cache-written-unconditionally):
 
 Fix: in `app/main.py refresh()` only cache `_last_images[key] = image` when
 the draw **succeeded** (`result >= 0` / `result is None`); on failure leave the
-key uncached so it self-heals on the next 0.3 s refresh tick. Transient losses
+key uncached so it self-heals on the next refresh tick. Transient losses
 no longer become permanent-until-restart.
 
 > **SUPERSEDED 2026-09-26 — the success test above is wrong.** The SDK returns
@@ -568,7 +576,7 @@ Mechanism (confirmed via the service's reader-thread stack):
 Fix — reader-wedge watchdog in `app/main.py` (no SDK change):
 
 - `_check_reader_wedge(device)` runs at the top of every `refresh()` tick
-  (0.3 s) and samples the reader thread's CPU from
+  (`REFRESH_INTERVAL`, 0.2 s) and samples the reader thread's CPU from
   `/proc/self/task/<tid>/stat` (on Linux `threading.Thread.ident` is the TID).
 - A healthy reader is parked in poll and burns ~0 CPU. When the reader burns
   more than `READER_SPIN_FRACTION` (0.666) of the wall time between samples
@@ -618,7 +626,7 @@ changed" (the `_last_images` cache):
 Fix (`app/main.py`):
 
 - `FORCE_REPAINT_INTERVAL` (10 s) + `_last_repaint`: `refresh()` drops
-  `_last_images` when the interval elapses, so the next 0.3 s tick redraws every
+  `_last_images` when the interval elapses, so the next tick redraws every
   key unconditionally. The interval is well above the panel's own blanking so
   the extra traffic stays small on a device that resets under load, and blank
   time is bounded by the interval.

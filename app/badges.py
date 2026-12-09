@@ -47,6 +47,10 @@ BADGE_RGB = (224, 27, 36)
 BADGE_TEXT_RGB = (255, 255, 255)
 FONT_PATH = "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"
 
+# Share of the page icon left visible in a flash frame; the rest is white, so
+# the whole panel lights up while the layout stays recognizable.
+FLASH_BLEND = 0.45
+
 # Icon theme priority: every installed theme is indexed at startup, these four
 # first, in this order. The active Plasma theme is not queried: its name lives
 # in a KDE config the app has no other reason to read.
@@ -303,11 +307,13 @@ class BadgeOverlay:
         self._entries = {}   # app_id -> .desktop entry (name, icon)
         self._icons = {}     # app_id -> icon file path, None if unresolved
         self._rendered = {}  # key -> (base, app_id, count, icon, path)
+        self._flashed = {}   # key -> (base, (w, h), flash frame path)
         self._index = {}     # icon name -> icon file, filled at startup
         self._index_ready = threading.Event()
         self._cache_dir = os.path.join(_cache_dir(), "badges")
         self._icon_dir = os.path.join(_cache_dir(), "icons")
         self._stop = threading.Event()
+        self._alert = False  # a counter rose; consumed by take_alert()
         themes = _theme_dirs(preferred_theme)
         if preferred_theme and preferred_theme not in {name for name, _ in themes}:
             print(f"Badge icon theme '{preferred_theme}' is not installed",
@@ -387,8 +393,13 @@ class BadgeOverlay:
         self._ensure_icon(app_id)
 
         with self._lock:
+            previous = self._counts.get(app_id, 0)
             if visible:
                 self._counts[app_id] = count
+                # A rise, or an app entering the list, is what the panel
+                # flashes for; a drop or a removal must stay quiet.
+                if count > previous:
+                    self._alert = True
             else:
                 self._counts.pop(app_id, None)
 
@@ -414,6 +425,12 @@ class BadgeOverlay:
         items.sort(key=lambda item: (self._display_name(item[0]).casefold(),
                                      item[0]))
         return items[:MAX_BADGES]
+
+    def take_alert(self):
+        """True once after a counter rose or an app entered the badge list."""
+        with self._lock:
+            alert, self._alert = self._alert, False
+        return alert
 
     # -- rendering ---------------------------------------------------------
 
@@ -463,8 +480,10 @@ class BadgeOverlay:
         # here would turn the badge into the device's frame and show it tipped.
         image = self._base_image(device, base)
         self._draw_badge(image, icon, count)
+        return self._write(image)
 
-        # Hash the composed pixels, not its inputs: a change to how a badge is
+    def _write(self, image):
+        # Hash the composed pixels, not its inputs: a change to how a frame is
         # drawn then produces new files instead of silently serving the cached
         # output of the previous drawing code.
         buffer = io.BytesIO()
@@ -477,6 +496,49 @@ class BadgeOverlay:
             with open(path, "wb") as f:
                 f.write(data)
         return path
+
+    def flash(self, device, entries):
+        """A bright frame for every key, built from the images it shows.
+
+        Used as the visual alert when a counter rises: the page icon (with its
+        badge, if any) is washed out over white, and a key without an icon
+        becomes a plain white frame, so the whole panel lights up. Frames go
+        through the same pixel-hash cache as the badge composites.
+        """
+        size = device.key_image_format()["size"]
+        white = Image.new("RGB", size, (255, 255, 255))
+        result = dict(entries)
+        flashed = {}
+        for key in range(1, MAX_BADGES + 1):
+            base = entries.get(key)
+            cached = self._flashed.get(key)
+            if cached and cached[:2] == (base, size):
+                flashed[key] = cached
+                result[key] = cached[2]
+                continue
+            frame = Image.new("RGBA", size, (255, 255, 255, 255))
+            if base:
+                path = base if os.path.isabs(base) else os.path.join(
+                    APP_DIR, base)
+                try:
+                    shot = Image.open(path).convert("RGBA").resize(
+                        size, Image.LANCZOS)
+                except Exception as exc:
+                    # Same rule as the badge render: a broken image must never
+                    # take the refresh loop down, the key keeps its plain icon.
+                    print(f"Flash render failed for {base}: {exc}", flush=True)
+                    continue
+                frame = Image.alpha_composite(frame, shot)
+            try:
+                out = self._write(Image.blend(white, frame.convert("RGB"),
+                                              FLASH_BLEND))
+            except Exception as exc:
+                print(f"Flash write failed for {base}: {exc}", flush=True)
+                continue
+            flashed[key] = (base, size, out)
+            result[key] = out
+        self._flashed = flashed
+        return result
 
     def _base_image(self, device, base):
         if not base:
