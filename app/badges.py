@@ -62,43 +62,15 @@ def _cache_dir():
     return os.path.join(base, "streamdock")
 
 
-def _prune_badge_cache():
-    """Drop composited images nothing asked for in a month.
+def _clear_cache():
+    """Drop the derived image caches at startup.
 
-    Every (page icon, app, count) combination is its own file - that changing
-    name is what makes the refresh loop redraw - so counts ticking through
-    their range would otherwise grow the directory without bound.
+    Everything in here is rebuilt on demand: icons converted from the installed
+    themes and badge composites from the current page. Starting empty means a
+    changed drawing (badge size, colours) or a changed theme search list can
+    never pick up files written by a previous run.
     """
-    cutoff = time.time() - 30 * 86400
-    try:
-        entries = list(os.scandir(os.path.join(_cache_dir(), "badges")))
-    except OSError:
-        return
-    for entry in entries:
-        try:
-            if entry.stat().st_mtime < cutoff:
-                os.unlink(entry.path)
-        except OSError:
-            pass
-
-
-def _prune_icon_cache(icon_dir, tag):
-    """Drop converted icons that another theme search list produced.
-
-    The theme list is part of every cached file name, so an icon resolved under
-    a list that no longer applies is left behind rather than reused.
-    """
-    suffix = "." + tag + ".png"
-    try:
-        names = os.listdir(icon_dir)
-    except OSError:
-        return
-    for name in names:
-        if name.endswith(".png") and not name.endswith(suffix):
-            try:
-                os.unlink(os.path.join(icon_dir, name))
-            except OSError:
-                pass
+    shutil.rmtree(_cache_dir(), ignore_errors=True)
 
 
 def _desktop_id(app_uri):
@@ -319,8 +291,7 @@ class BadgeOverlay:
             print(f"Badge icon theme '{preferred_theme}' is not installed",
                   flush=True)
         self._theme_tag = _theme_tag(themes)
-        _prune_badge_cache()
-        _prune_icon_cache(self._icon_dir, self._theme_tag)
+        _clear_cache()
 
         # Scanning every theme takes a second or two and has nothing to do with
         # the device, so it runs alongside startup; the listener waits for it
@@ -556,7 +527,6 @@ class BadgeOverlay:
         icon_px = max(6, round(side / 2))
         margin = max(1, round(0.02 * side))
         bubble = max(10, round(0.26 * side))
-        outline = max(1, round(0.02 * side))
 
         label = "99+" if count > 99 else str(count)
         font = None
@@ -576,7 +546,7 @@ class BadgeOverlay:
         draw.ellipse(
             [bubble_x - radius, bubble_y - radius,
              bubble_x + radius, bubble_y + radius],
-            fill=BADGE_RGB, outline=BADGE_TEXT_RGB, width=outline)
+            fill=BADGE_RGB)
 
         inner = bubble - max(2, round(0.12 * bubble))
         for size in range(max(8, round(bubble * 0.62)), 6, -1):
