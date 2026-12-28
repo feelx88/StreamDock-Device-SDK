@@ -6,7 +6,7 @@ The application is built with a modular architecture. Core components and handle
 
 *   **Configuration:** Managed by the `Configuration` class in `configuration.py`. It loads settings from `config.json` and provides typed access to configuration keys.
 *   **Layers:** Managed by the `Layers` class in `layers.py`. It handles the logic for switching between layers and sub-layers. Supports `default` keys and layered mappings for all buttons.
-*   **Keys:** Managed by the `Keys` class in `keys.py`. It centralizes the definition of all key mappings. Uses a structure with `default` and `layers`.
+*   **Profiles:** Device-specific classes in `profiles/` (e.g. `StreamDockN3V1`). Selected by USB ID from the `profiles` config; each defines `display_keys`, optional `notification_keys` and `get_mappings()` with `default` and `layers`.
 *   **ydotool:** For simulating keyboard and mouse events. Supports optional state management (toggling icons).
 *   **pulseaudio:** For controlling audio volume and mute status.
 *   **homeassistant:** For interacting with a Home Assistant instance.
@@ -110,9 +110,11 @@ The application organizes key mappings into **Layers**. Each layer can contain m
     .venv/bin/python3 main.py
     ```
 
-# Development Conventions
+*   **Profiles:** Device-specific classes in `profiles/` (e.g. `StreamDockN3V1`). Selected by USB ID from the `profiles` config; each defines `display_keys`, optional `notification_keys` and `get_mappings()` with `default` and `layers`.
 
-*   **Code Style:**
+*   **Badges:** Managed by `BadgeOverlay` in `badges.py`. Listens for Unity LauncherEntry counters on D-Bus and draws the app icon plus count onto the active profile's `notification_keys` (defaulting to `display_keys`), so they show on every page. Notification keys may overlap page display keys (composited onto the page icon) or be dedicated keys (standalone icon). When a counter rises or a badge appears, the keys in the profile's optional `flash_keys` flash white for 0.2 s; without that attribute, flashing is disabled.
+
+*   **Development Conventions:**
     *   The project follows PEP 8.
     *   **Max Line Length:** 120 characters (configured in `tox.ini`).
     *   **Linting:** Use `pycodestyle` to check for compliance.

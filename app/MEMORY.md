@@ -305,6 +305,17 @@ tox.ini, GEMINI.md
 - `icon_theme` (optional) names the icon theme the badge icons prefer; it is
   placed in front of the standard themes in the lookup order. Unset or not
   installed falls back to the usual order. Shown in `.tpl` as `breeze-dark`.
+
+- Profiles: Device-specific classes in `profiles/` (e.g. `StreamDockN3V1`).
+  Selected by USB ID (`vvvv:pppp`) from the `profiles` config; each defines
+  `display_keys` (the keys with small screens), optional `notification_keys`
+  (which keys receive badge counters; defaults to `display_keys`), and optional
+  `flash_keys` (which keys flash white when a counter rises; if absent,
+  flashing is disabled). The `profiles` section of `config.json` maps USB IDs to
+  profile class names, e.g. `"6603:1014": "StreamDock293sV3V1"`. If a profile
+  does not define `notification_keys`, no badge icons are shown; if it does not
+  define `flash_keys`, the counter-rise flash is disabled.
+
 - Safe backup of user config: `~/Nextcloud/devel/streamdock/config.json`.
 - `app/.gitignore` ignores `config.json`, `volume.state`, `mpd_volume.state`,
   `__pycache__/`, `*.py[cod]`. Root `.gitignore` has `.DS_Store`, `.vscode`.

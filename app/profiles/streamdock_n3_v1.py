@@ -6,6 +6,9 @@ class StreamDockN3V1:
     translation in ``main.py``.
     """
 
+    display_keys = tuple(range(1, 7))
+    notification_keys = tuple(range(1, 7))
+
     def __init__(self, ydotool, pulse, hass, mpd, playerctl, loginctl, elite, layers):
         self.ydotool = ydotool
         self.pulse = pulse

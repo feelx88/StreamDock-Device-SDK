@@ -39,9 +39,8 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))
 UNITY_INTERFACE = "com.canonical.Unity.LauncherEntry"
 UNITY_MEMBER = "Update"
 
-# A badge list position maps to the key with the same number, so the number of
-# badges that can be shown at once is exactly the number of display keys.
-MAX_BADGES = 6
+# Default notification keys when a profile does not define any.
+DEFAULT_NOTIFICATION_KEYS = ()
 
 BADGE_RGB = (224, 27, 36)
 BADGE_TEXT_RGB = (255, 255, 255)
@@ -319,7 +318,7 @@ def _plate_rgb(icon):
 class BadgeOverlay:
     """Keeps the badge counters and composites them onto key images."""
 
-    def __init__(self, preferred_theme=None):
+    def __init__(self, preferred_theme=None, notification_keys=None):
         self._lock = threading.Lock()
         self._counts = {}    # app_id -> count, active entries only
         self._entries = {}   # app_id -> .desktop entry (name, icon)
@@ -332,6 +331,9 @@ class BadgeOverlay:
         self._icon_dir = os.path.join(_cache_dir(), "icons")
         self._stop = threading.Event()
         self._alert = False  # a counter rose; consumed by take_alert()
+        self._notification_keys = tuple(
+            notification_keys if notification_keys is not None
+            else DEFAULT_NOTIFICATION_KEYS)
         themes = _theme_dirs(preferred_theme)
         if preferred_theme and preferred_theme not in {name for name, _ in themes}:
             print(f"Badge icon theme '{preferred_theme}' is not installed",
@@ -441,7 +443,7 @@ class BadgeOverlay:
             items = list(self._counts.items())
         items.sort(key=lambda item: (self._display_name(item[0]).casefold(),
                                      item[0]))
-        return items[:MAX_BADGES]
+        return items[:len(self._notification_keys)]
 
     def take_alert(self):
         """True once after a counter rose or an app entered the badge list."""
@@ -452,11 +454,15 @@ class BadgeOverlay:
     # -- rendering ---------------------------------------------------------
 
     def apply(self, device, entries):
-        """Composite badges onto the page icons of `entries`.
+        """Draw notification icons (with counts) onto the configured keys.
 
         `entries` maps key -> image path (or None for a key without an icon on
         the current page). Returns the same mapping with a composited path for
-        every key that carries a badge.
+        every key that carries a badge. A notification key that is also a page
+        key composites over the page icon; any other key gets a standalone
+        notification icon on a plain background.
+
+        The badge list position N maps to the Nth key in ``self._notification_keys``.
         """
         badges = self.visible()
         if not badges:
@@ -465,12 +471,11 @@ class BadgeOverlay:
 
         result = dict(entries)
         rendered = {}
-        for key in sorted(entries):
-            index = key - 1
-            if index >= len(badges):
+        for idx, key in enumerate(self._notification_keys):
+            if idx >= len(badges):
                 break
-            app_id, count = badges[index]
-            base = entries.get(key)
+            app_id, count = badges[idx]
+            base = result.get(key)
             icon = self._icon(app_id)
             cached = self._rendered.get(key)
             if cached and cached[:4] == (base, app_id, count, icon):
@@ -525,18 +530,19 @@ class BadgeOverlay:
         return path
 
     def flash(self, device, entries):
-        """A bright frame for every key, built from the images it shows.
+        """A bright frame for every notification key, built from its image.
 
         Used as the visual alert when a counter rises: the page icon (with its
         badge, if any) is washed out over white, and a key without an icon
-        becomes a plain white frame, so the whole panel lights up. Frames go
-        through the same pixel-hash cache as the badge composites.
+        becomes a plain white frame. Keys outside ``_notification_keys`` keep
+        their normal image. Frames go through the same pixel-hash cache as the
+        badge composites.
         """
         size = device.key_image_format()["size"]
         white = Image.new("RGB", size, (255, 255, 255))
         result = dict(entries)
         flashed = {}
-        for key in range(1, MAX_BADGES + 1):
+        for key in self._notification_keys:
             base = entries.get(key)
             cached = self._flashed.get(key)
             if cached and cached[:2] == (base, size):

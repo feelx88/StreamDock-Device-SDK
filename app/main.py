@@ -126,7 +126,7 @@ layers = Layers(ydotool, pulse, hass, mpd, playerctl, loginctl, elite, config)
 
 # Badge counters are not a page: they are composited onto whatever icon the
 # current page shows, so this object only owns the counters and the rendering.
-overlays = BadgeOverlay(config.icon_theme)
+overlays = BadgeOverlay(config.icon_theme, layers.notification_keys)
 
 
 _CLK_TCK = os.sysconf("SC_CLK_TCK")

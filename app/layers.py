@@ -24,7 +24,7 @@ class Layers:
         self.device = device
         usb_id = f"{device.vendor_id:04x}:{device.product_id:04x}"
         profile_class = profile_class_for_usb_id(usb_id, self.config.profiles)
-        self.keys = profile_class(
+        profile = profile_class(
             self.ydotool,
             self.pulse,
             self.hass,
@@ -33,7 +33,12 @@ class Layers:
             self.loginctl,
             self.elite,
             self,
-        ).get_mappings()
+        )
+        self.keys = profile.get_mappings()
+        # Profile must define display_keys; no fallback defaults.
+        self.display_keys = profile.display_keys
+        # Profile must define notification_keys; no fallback defaults.
+        self.notification_keys = profile.notification_keys
 
         # Keep the current position when it still exists in the selected profile.
         if self.layer >= len(self.keys["layers"]):
@@ -41,7 +46,11 @@ class Layers:
         if self.sub_layer >= len(self.keys["layers"][self.layer]):
             self.sub_layer = 0
 
-        print(f"Loaded profile {profile_class.__name__} for USB ID {usb_id}", flush=True)
+        print(
+            f"Loaded profile {profile_class.__name__} for USB ID {usb_id}; "
+            f"notification keys {list(self.notification_keys)}",
+            flush=True,
+        )
 
     def set_layer(self, new_layer, new_sub_layer=None):
         if new_sub_layer is not None:
@@ -79,8 +88,9 @@ class Layers:
         return self.keys['layers'][self.layer][self.sub_layer]
 
     def current_sublayer_display_keys(self):
-        # Filter for keys with displays (1-6) that have an image part
-        return {k: v for k, v in self.current_sublayer_keys().items() if 1 <= k <= 6 and isinstance(v, tuple)}
+        # Filter for the profile's display keys that have an image part.
+        return {k: v for k, v in self.current_sublayer_keys().items()
+                if k in self.display_keys and isinstance(v, tuple)}
 
     def handle_keys(self, key):
         sublayer_keys = self.current_sublayer_keys()
