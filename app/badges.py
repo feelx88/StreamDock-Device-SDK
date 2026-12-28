@@ -511,7 +511,7 @@ class BadgeOverlay:
             image = Image.new("RGBA", image.size, (0, 0, 0, 255))
             image.paste(main, (image.size[0] - main.width,
                                image.size[1] - main.height), main)
-        self._draw_badge(image, icon, count)
+        self._draw_badge(image, icon, count, base)
         return self._write(image)
 
     def _write(self, image):
@@ -580,14 +580,14 @@ class BadgeOverlay:
         path = base if os.path.isabs(base) else os.path.join(APP_DIR, base)
         return Image.open(path).convert("RGBA")
 
-    def _draw_badge(self, image, icon_path, count):
+    def _draw_badge(self, image, icon_path, count, base):
         draw = ImageDraw.Draw(image)
         # Everything is a fraction of the image, so a badge looks the same on
         # the 128/256/512 px page icons and on an icon-less black key.
         # The icon takes up 1/2 of the button side (was 0.34 ≈ 1/3).
-        side = min(image.size)
+        side = min(image.size) if base else min(image.size) * 2
         icon_px = max(6, round(side / 2))
-        margin = max(1, round(0.02 * side))
+        margin = max(1, round(0.02 * side)) if base else 0
         bubble = max(10, round(0.26 * side))
 
         label = "99+" if count > 99 else str(count)
@@ -597,8 +597,8 @@ class BadgeOverlay:
             icon = Image.open(icon_path).convert("RGBA")
             icon.thumbnail((icon_px, icon_px), Image.LANCZOS)
             # Bubble rides on the icon's bottom-right corner.
-            bubble_x = margin + icon.width - round(0.06 * side)
-            bubble_y = margin + icon.height - round(0.06 * side)
+            bubble_x = margin + icon.width - round(0.06 * side) if base else margin + icon.width / 2
+            bubble_y = margin + icon.height - bubble / 2
         else:
             icon = None
             bubble_x = margin + bubble // 2
@@ -612,7 +612,7 @@ class BadgeOverlay:
         if icon is not None:
             plate = _plate_rgb(icon)
             if plate is not None:
-                pad = max(1, round(0.03 * side))
+                pad = max(1, round(0.03 * side)) if base else 0
                 left = max(0, margin - pad)
                 top = max(0, margin - pad)
                 right = min(image.width,
