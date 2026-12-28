@@ -89,7 +89,7 @@ class Layers:
         self.set_layer(self.layer, new_sub_layer=self.sub_layer)
 
     def current_sublayer_keys(self):
-        return self.keys['layers'][self.layer][self.sub_layer]
+        return self.keys['layers'][self.layer][self.sub_layer] | self.keys['default']
 
     def current_sublayer_display_keys(self):
         # Filter for the profile's display keys that have an image part.

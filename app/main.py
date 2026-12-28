@@ -444,6 +444,7 @@ if __name__ == "__main__":
                 _last_repaint = time.monotonic()
 
                 layers.set_device(device)
+                overlays.set_notification_keys(layers.notification_keys)
                 device.set_key_callback(read_callback)
 
                 refresh_thread = start_thread(refresh_callback, (device, ))

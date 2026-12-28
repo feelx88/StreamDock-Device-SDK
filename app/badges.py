@@ -708,6 +708,9 @@ class BadgeOverlay:
                 return self._convert_icon(source, cached)
         return None
 
+    def set_notification_keys(self, notification_keys):
+        self._notification_keys = notification_keys
+
     @staticmethod
     def _convert_icon(source, cached):
         if source.lower().endswith(".svg"):

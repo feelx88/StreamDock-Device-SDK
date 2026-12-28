@@ -24,6 +24,9 @@ class StreamDock293sV3V1:
     def get_mappings(self):
         return {
             "default": {
+                15: (),
+                16: (),
+                17: ()
             },
             "layers": {
                 0: [
