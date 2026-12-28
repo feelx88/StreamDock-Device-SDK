@@ -11,6 +11,7 @@ class Configuration:
         self.elite_dangerous_status_path = None
         self.icon_theme = None
         self.audio = {}
+        self.profiles = {}
         self.load()
 
     def load(self):
@@ -23,6 +24,7 @@ class Configuration:
             self.elite_dangerous_status_path = config.get('elite_dangerous_status_path')
             self.icon_theme = config.get('icon_theme')
             self.audio = config.get('audio', {})
+            self.profiles = config.get('profiles', {})
 
     def __getitem__(self, key):
         return getattr(self, key)

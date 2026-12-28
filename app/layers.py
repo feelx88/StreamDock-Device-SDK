@@ -1,9 +1,10 @@
-from keys import Keys
 import sys
+
+from profiles import profile_class_for_usb_id
 
 
 class Layers:
-    def __init__(self, ydotool, pulse, hass, mpd, playerctl, loginctl, elite):
+    def __init__(self, ydotool, pulse, hass, mpd, playerctl, loginctl, elite, config):
         self.ydotool = ydotool
         self.pulse = pulse
         self.hass = hass
@@ -11,11 +12,19 @@ class Layers:
         self.playerctl = playerctl
         self.loginctl = loginctl
         self.elite = elite
+        self.config = config
 
         self.layer = int(sys.argv[1]) if len(sys.argv) > 1 else 0
         self.sub_layer = int(sys.argv[2]) if len(sys.argv) > 2 else 0
 
-        self.keys_manager = Keys(
+        self.keys = None
+        self.device = None
+
+    def set_device(self, device):
+        self.device = device
+        usb_id = f"{device.vendor_id:04x}:{device.product_id:04x}"
+        profile_class = profile_class_for_usb_id(usb_id, self.config.profiles)
+        self.keys = profile_class(
             self.ydotool,
             self.pulse,
             self.hass,
@@ -23,13 +32,16 @@ class Layers:
             self.playerctl,
             self.loginctl,
             self.elite,
-            self
-        )
-        self.keys = self.keys_manager.get_mappings()
-        self.device = None
+            self,
+        ).get_mappings()
 
-    def set_device(self, device):
-        self.device = device
+        # Keep the current position when it still exists in the selected profile.
+        if self.layer >= len(self.keys["layers"]):
+            self.layer = 0
+        if self.sub_layer >= len(self.keys["layers"][self.layer]):
+            self.sub_layer = 0
+
+        print(f"Loaded profile {profile_class.__name__} for USB ID {usb_id}", flush=True)
 
     def set_layer(self, new_layer, new_sub_layer=None):
         if new_sub_layer is not None:

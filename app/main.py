@@ -122,7 +122,7 @@ elite = EliteDangerousHandler(cmd_lock, config.elite_dangerous_status_path)
 
 handlers = [ydotool, pulse, hass, mpd, playerctl, loginctl, elite]
 
-layers = Layers(ydotool, pulse, hass, mpd, playerctl, loginctl, elite)
+layers = Layers(ydotool, pulse, hass, mpd, playerctl, loginctl, elite, config)
 
 # Badge counters are not a page: they are composited onto whatever icon the
 # current page shows, so this object only owns the counters and the rendering.

@@ -10,5 +10,9 @@
     "speakers_source": "alsa_input...",
     "headset_sink": "alsa_output...",
     "speakers_sink": "alsa_output..."
+  },
+  "profiles": {
+    "default": "StreamDockN3V1",
+    "6603:1002": "StreamDockN3V1"
   }
 }
