@@ -1,38 +1,40 @@
-from threading import Thread
-from threading import Lock
-from threading import Event
 import os
 import sys
-import signal
-import time
 
 # The app lives in app/ and imports the upstream SDK from ../Python-SDK/src.
 # Compute the SDK path relative to this file so the app works regardless of
 # the current working directory it is launched from.
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
-SDK_SRC_DIR = os.path.normpath(os.path.join(APP_DIR, '..', 'Python-SDK', 'src'))
+SDK_SRC_DIR = os.path.normpath(
+    os.path.join(APP_DIR, '..', 'Python-SDK', 'src'))
 if SDK_SRC_DIR not in sys.path:
     sys.path.insert(0, SDK_SRC_DIR)
+
+from elite_dangerous_handler import EliteDangerousHandler
+from loginctl_handler import LoginCtlHandler
+from playerctl_handler import PlayerCtlHandler
+from mpd_handler import MPDHandler
+from homeassistant_handler import HomeAssistantHandler
+from pulseaudio_handler import PulseAudioHandler
+from ydotool_handler import YDoToolHandler
+import sdk_patch
+from StreamDock.InputTypes import EventType, ButtonKey, KnobId, Direction
+from StreamDock.DeviceManager import DeviceManager
+from layers import Layers
+from configuration import Configuration
+from badges import BadgeOverlay
+from threading import Thread
+from threading import Lock
+from threading import Event
+import signal
+import time
 
 # Resolve config.json and the relative 'images/...' paths against the app
 # directory instead of the launch directory.
 os.chdir(APP_DIR)
 
-from badges import BadgeOverlay
-from configuration import Configuration
-from layers import Layers
-from StreamDock.DeviceManager import DeviceManager
-from StreamDock.InputTypes import EventType, ButtonKey, KnobId, Direction
-import sdk_patch
 sdk_patch.patch_streamdock293()
 sdk_patch.patch_enumerate_serialization()
-from ydotool_handler import YDoToolHandler
-from pulseaudio_handler import PulseAudioHandler
-from homeassistant_handler import HomeAssistantHandler
-from mpd_handler import MPDHandler
-from playerctl_handler import PlayerCtlHandler
-from loginctl_handler import LoginCtlHandler
-from elite_dangerous_handler import EliteDangerousHandler
 
 config = Configuration()
 
@@ -140,7 +142,8 @@ def _reader_cpu_ticks(thread):
     reveals the reader thread's CPU without touching the SDK. Fields after the
     comm field (everything past the last ')' ): [11]=utime, [12]=stime.
     """
-    os_id = getattr(thread, "native_id", None) or getattr(thread, "ident", None)
+    os_id = getattr(thread, "native_id", None) or getattr(
+        thread, "ident", None)
     if not os_id:
         return None
     try:
@@ -216,7 +219,7 @@ def refresh(device):
 
     keys = layers.current_sublayer_display_keys()
     entries = {}
-    for key in range(1, 7):
+    for key in keys:
         entry = keys.get(key)
         if entry and entry[1]:
             entries[key] = entry[1]() if callable(entry[1]) else entry[1]
@@ -257,7 +260,7 @@ def refresh(device):
             _last_repaint = now
 
         failed = 0
-        for key in range(1, 7):
+        for key in keys:
             image = entries.get(key)
 
             # A missing cache entry must not compare equal to a desired state of
@@ -289,7 +292,8 @@ def refresh(device):
             # the key forever: the panel freezes on a stale image and the
             # device only comes back after an app restart. The SDK's own
             # success value is 0 (TRANSPORT_SUCCESS) and a dead handle
-            # returns None, so only `== 0` counts as drawn.
+            # returns None, so only `== 0` coun
+            # ts as drawn.
             if device.set_key_image(key, image) == 0:
                 _last_images[key] = image
             else:
@@ -299,24 +303,6 @@ def refresh(device):
 
     # A tick that drew everything resets the streak; any failure extends it.
     _write_failures = 0 if failed == 0 else _write_failures + 1
-
-
-# The new SDK decodes raw HID packets into unified InputEvent objects instead of
-# exposing the raw 5-tuple read() loop. Every handler below translates those
-# events back into the exact key codes the keys.py/layers.py mappings expect, so
-# the user's layer/action configuration stays unchanged.
-#
-#   BUTTON KEY_1..KEY_6  -> 1..6      (display keys)
-#   BUTTON KEY_7/8/9     -> 37/48/49  (0x25/0x30/0x31 bottom buttons)
-#   KNOB_3 rotate        -> 80/81     (0x50/0x51)
-#   KNOB_2 rotate        -> 96/97     (0x60/0x61)
-#   KNOB_1 rotate        -> 144/145   (0x90/0x91)
-#   KNOB_1/2/3 press     -> 51/52/53  (0x33/0x34/0x35)
-_BUTTON_CODES = {
-    ButtonKey.KEY_7: 37,
-    ButtonKey.KEY_8: 48,
-    ButtonKey.KEY_9: 49,
-}
 
 _KNOB_ROTATE_CODES = {
     (KnobId.KNOB_1, Direction.LEFT): 144,
@@ -345,8 +331,7 @@ def _event_to_legacy_key(event):
         # applied).
         if event.state != 0:
             return None
-        # KEY_1..KEY_6 already equal the legacy codes 1..6
-        return _BUTTON_CODES.get(event.key, event.key.value)
+        return event.key.value
     if event.event_type == EventType.KNOB_ROTATE:
         return _KNOB_ROTATE_CODES.get((event.knob_id, event.direction))
     if event.event_type == EventType.KNOB_PRESS:
@@ -499,6 +484,7 @@ if __name__ == "__main__":
                         # refresh() wedged in the C transport can hold it past
                         # the join above; recovery must not block on that.
                         _teardown.set()
+
                         locked = device_lock.acquire(timeout=2)
                         try:
                             device.close()

@@ -22,9 +22,9 @@ class StreamDockN3V1:
     def get_mappings(self):
         return {
             "default": {
-                37: lambda: self.layers.set_layer(0),
-                48: lambda: self.layers.set_layer(1),
-                49: lambda: self.layers.set_layer(2),
+                7: lambda: self.layers.set_layer(0),
+                8: lambda: self.layers.set_layer(1),
+                9: lambda: self.layers.set_layer(2),
                 # pc audio
                 53: lambda: self.pulse.toggle_default_source_mute(),
                 80: lambda: self.pulse.change_default_source_volume(-5),

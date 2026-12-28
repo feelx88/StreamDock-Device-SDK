@@ -20,6 +20,10 @@ class Layers:
         self.keys = None
         self.device = None
 
+        self.keys = None
+        self.display_keys = None
+        self.notification_keys = None
+
     def set_device(self, device):
         self.device = device
         usb_id = f"{device.vendor_id:04x}:{device.product_id:04x}"
