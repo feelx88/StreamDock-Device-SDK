@@ -1,5 +1,3 @@
-import numpy
-
 class StreamDock293sV3V1:
     """Profile for the 293sV3 device (15 main keys + 3 secondary screen keys).
 
