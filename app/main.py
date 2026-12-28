@@ -35,6 +35,7 @@ os.chdir(APP_DIR)
 
 sdk_patch.patch_streamdock293()
 sdk_patch.patch_enumerate_serialization()
+sdk_patch.patch_usb_ids()
 
 config = Configuration()
 

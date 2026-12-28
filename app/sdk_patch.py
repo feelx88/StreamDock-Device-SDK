@@ -83,3 +83,12 @@ def patch_streamdock293():
     """Replace the buggy StreamDock293.set_key_image with the fixed version."""
     from StreamDock.Devices.StreamDock293 import StreamDock293
     StreamDock293.set_key_image = _patched_set_key_image
+
+def patch_usb_ids():
+    from StreamDock.Devices.StreamDock293sV3 import StreamDock293sV3
+    from StreamDock.ProductIDs import g_products
+    g_products.append((
+        0x1500,
+        0x3003,
+        StreamDock293sV3,
+    ))
