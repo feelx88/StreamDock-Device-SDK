@@ -8,7 +8,7 @@ class StreamDock293sV3V1:
     notification_keys: keys 1-8 receive badge counters; keys 16-18 show standalone
       notification icons on the secondary screen.
     """
-    display_keys = tuple(range(1, 19))
+    display_keys = tuple(range(1, 16))
     notification_keys = tuple(range(16, 19))
 
     def __init__(self, ydotool, pulse, hass, mpd, playerctl, loginctl, elite, layers):
@@ -23,11 +23,11 @@ class StreamDock293sV3V1:
 
     def get_mappings(self):
         return {
-            "default": {
-                15: (),
+            "default": self._transpose_button_matrix({
                 16: (),
-                17: ()
-            },
+                17: (),
+                18: (),
+            }),
             "layers": {
                 0: [
                     self._transpose_button_matrix({
@@ -111,7 +111,7 @@ class StreamDock293sV3V1:
 
     def _transpose_button_matrix(self, buttons):
 
-        return {
+        return  {k: v for k, v in {
             13: buttons.get(1),
             10: buttons.get(2),
             7: buttons.get(3),
@@ -133,4 +133,4 @@ class StreamDock293sV3V1:
             16: buttons.get(16),
             17: buttons.get(17),
             18: buttons.get(18),
-        }
+        }.items() if v is not None}
