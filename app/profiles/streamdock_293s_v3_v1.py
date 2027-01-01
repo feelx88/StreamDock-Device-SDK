@@ -55,7 +55,7 @@ class StreamDock293sV3V1:
                 10: [
                     self._transpose_button_matrix({
                         5: (
-                            lambda: self.layers.device.sleepScreen(),
+                            lambda: self._sleep(),
                             "images/screen_off.png"
                         ),
 
@@ -80,10 +80,10 @@ class StreamDock293sV3V1:
 
                         4: self.elite.landing_gear(),
                         5: self.elite.lights(),
-                        
+
                         9: self.elite.night_vision(),
                         10: self.elite.hardpoints(),
-                        
+
                         6: self.elite.fire_group(0),
                         7: self.elite.fire_group(1),
                         8: self.elite.fire_group(2),
@@ -110,19 +110,28 @@ class StreamDock293sV3V1:
                             "images/layers.png",
                         ),
                     })
-                ]
+                ],
+
+                99: [
+                    self._transpose_button_matrix({
+                        index: (
+                            lambda: self.layers.set_layer(10),
+                            "",
+                        ) for index in range(1, 16)
+                    })
+                ],
             }
         }
 
     def _transpose_button_matrix(self, buttons):
 
-        return  {k: v for k, v in {
+        return {k: v for k, v in {
             13: buttons.get(1),
             10: buttons.get(2),
             7: buttons.get(3),
             4: buttons.get(4),
             1: buttons.get(5),
-            
+
             14: buttons.get(6),
             11: buttons.get(7),
             8: buttons.get(8),
@@ -139,3 +148,7 @@ class StreamDock293sV3V1:
             17: buttons.get(17),
             18: buttons.get(18),
         }.items() if v is not None}
+
+    def _sleep(self):
+        self.layers.set_layer(99)
+        self.layers.device.sleepScreen()
