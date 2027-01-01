@@ -67,6 +67,8 @@ _last_repaint = 0.0
 # Monotonic time the current badge alert flash ends; see FLASH_SECONDS.
 _flash_until = 0.0
 
+active_devices = []
+
 # Sentinel for "we have no record of what this key is currently showing".
 # It must NOT be None: a key with no icon has a desired state of None, and
 # dict.get() also returns None for a missing key, so a plain
@@ -308,6 +310,7 @@ def refresh(device):
     # A tick that drew everything resets the streak; any failure extends it.
     _write_failures = 0 if failed == 0 else _write_failures + 1
 
+
 _KNOB_ROTATE_CODES = {
     (KnobId.KNOB_1, Direction.LEFT): 144,
     (KnobId.KNOB_1, Direction.RIGHT): 145,
@@ -355,6 +358,7 @@ def read_callback(device, event):
     # transport, and a reader parked on the lock could not be joined by
     # close().
     if _teardown.is_set():
+        _power_down(device)
         return
 
     key = _event_to_legacy_key(event)
@@ -368,6 +372,7 @@ def read_callback(device, event):
         return
     try:
         if _teardown.is_set():
+            _power_down(device)
             return
         layers.handle_keys(key)
     finally:
@@ -391,12 +396,9 @@ def signal_handler(signum, frame):
     print(f'Signal handler called with signal {signame} ({signum})')
 
     _teardown.set()
-    for device in device_manager.enumerate():
-        try:
-            device.sleepScreen()
-        except Exception as e:
-            print(f"Error sleeping device: {e}")
-        device.clearAllIcon()
+
+    for device in active_devices:
+        _power_down(device)
         device.close()
 
     sys.exit()
@@ -408,6 +410,17 @@ def init_signal_handler(device_manger):
     signal.signal(signal.SIGTERM, signal_handler)
     signal.signal(signal.SIGQUIT, signal_handler)
     signal.signal(signal.SIGHUP, signal_handler)
+
+
+def _power_down(device):
+    try:
+        print("Powering down device...")
+
+        device.sleepScreen()
+        device.disconnected()
+        print("Device power down commands sent.")
+    except Exception as e:
+        print(f"Error powering down device: {e}")
 
 
 if __name__ == "__main__":
@@ -436,6 +449,7 @@ if __name__ == "__main__":
                 continue
 
             for device in devices:
+                active_devices.append(device)
                 device.open()
                 device.init()
                 device.set_brightness(10)
@@ -495,11 +509,14 @@ if __name__ == "__main__":
                         _teardown.set()
 
                         locked = device_lock.acquire(timeout=2)
+                        _power_down(device)
                         try:
                             device.close()
                         finally:
                             if locked:
                                 device_lock.release()
+                            if device in active_devices:
+                                active_devices.remove(device)
 
                         _write_failures = 0
                         _reader_wedged = False
