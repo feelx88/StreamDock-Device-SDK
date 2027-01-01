@@ -54,6 +54,11 @@ class StreamDock293sV3V1:
                 ],
                 10: [
                     self._transpose_button_matrix({
+                        5: (
+                            lambda: self.layers.device.sleepScreen(),
+                            "images/screen_off.png"
+                        ),
+
                         6: (
                             lambda: self.layers.set_layer(20),
                             "images/elite_dangerous.png",

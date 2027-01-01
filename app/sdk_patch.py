@@ -79,6 +79,13 @@ def _patched_set_key_image(self, key, path):
         return -1
 
 
+def _patched_sleep_screen(self):
+    self.transport.sleep()
+
+def patch_device_screen_control():
+    from StreamDock.Devices.StreamDock import StreamDock
+    StreamDock.sleepScreen = _patched_sleep_screen
+
 def patch_streamdock293():
     """Replace the buggy StreamDock293.set_key_image with the fixed version."""
     from StreamDock.Devices.StreamDock293 import StreamDock293

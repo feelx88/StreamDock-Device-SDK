@@ -34,6 +34,7 @@ import time
 os.chdir(APP_DIR)
 
 sdk_patch.patch_streamdock293()
+sdk_patch.patch_device_screen_control()
 sdk_patch.patch_enumerate_serialization()
 sdk_patch.patch_usb_ids()
 
@@ -389,6 +390,10 @@ def signal_handler(signum, frame):
 
     _teardown.set()
     for device in device_manager.enumerate():
+        try:
+            device.sleepScreen()
+        except Exception as e:
+            print(f"Error sleeping device: {e}")
         device.clearAllIcon()
         device.close()
 
