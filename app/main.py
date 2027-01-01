@@ -1,6 +1,7 @@
 import os
 import sys
 
+# autopep8: off
 # The app lives in app/ and imports the upstream SDK from ../Python-SDK/src.
 # Compute the SDK path relative to this file so the app works regardless of
 # the current working directory it is launched from.
@@ -28,6 +29,7 @@ from threading import Lock
 from threading import Event
 import signal
 import time
+# autopep8: on
 
 # Resolve config.json and the relative 'images/...' paths against the app
 # directory instead of the launch directory.
